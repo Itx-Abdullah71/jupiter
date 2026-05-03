@@ -65,46 +65,79 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     createParticles();
 
-    // Gloal State
+    // Global State
     let currentFolderId = null;
     let foldersData = [];
 
+    // --- Cloud Integrations (Supabase & Cloudinary) ---
+    const { supabaseUrl, supabaseKey, cloudinaryCloudName, cloudinaryUploadPreset } = window.appConfig || {};
+    const isCloudEnabled = supabaseUrl && supabaseUrl !== 'YOUR_SUPABASE_PROJECT_URL_HERE' && supabaseKey && supabaseKey !== 'YOUR_SUPABASE_ANON_KEY_HERE';
+    let supabase = null;
+    
+    if (isCloudEnabled) {
+        supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+    }
+
     // --- Data Initialization ---
-    // Load from local storage
-    function loadGalleryData() {
-        const stored = localStorage.getItem('my_world_data');
-        if (stored) {
-            foldersData = JSON.parse(stored);
-            // Schema migration support
-            foldersData.forEach(f => {
-                if (!f.theme) f.theme = 'prince';
-                if (f.photos && !f.items) f.items = f.photos;
-                if (!f.items) f.items = [];
-            });
-            // Ensure chat folder exists for migrated users
-            if (!foldersData.find(f => f.theme === 'chat')) {
-                foldersData.push({ id: 5, name: 'Our Chat', theme: 'chat', icon: 'heart', items: [] });
-                saveGalleryData();
+    async function loadGalleryData() {
+        if (isCloudEnabled) {
+            try {
+                const { data, error } = await supabase.from('gallery_data').select('*').eq('id', 1).single();
+                if (data && data.foldersData) {
+                    foldersData = data.foldersData;
+                } else {
+                    initDefaultFolders();
+                    await saveGalleryData();
+                }
+            } catch (err) {
+                console.error("Supabase load error:", err);
+                initDefaultFolders();
             }
         } else {
-            // Default premium folders on fresh start
-            foldersData = [
-                { id: 1, name: 'Prince', theme: 'prince', icon: 'crown', items: [] },
-                { id: 2, name: 'Princess', theme: 'princess', icon: 'tiara', items: [] },
-                { id: 3, name: 'Humari Kahani', theme: 'kahani', icon: 'infinity', items: [] },
-                { id: 4, name: 'Suno', theme: 'suno', icon: 'microphone', items: [] },
-                { id: 5, name: 'Our Chat', theme: 'chat', icon: 'heart', items: [] }
-            ];
+            const stored = localStorage.getItem('my_world_data');
+            if (stored) {
+                foldersData = JSON.parse(stored);
+            } else {
+                initDefaultFolders();
+                saveGalleryData();
+            }
+        }
+        
+        // Schema migration support
+        foldersData.forEach(f => {
+            if (!f.theme) f.theme = 'prince';
+            if (f.photos && !f.items) f.items = f.photos;
+            if (!f.items) f.items = [];
+        });
+        if (!foldersData.find(f => f.theme === 'chat')) {
+            foldersData.push({ id: 5, name: 'Our Chat', theme: 'chat', icon: 'heart', items: [] });
             saveGalleryData();
         }
     }
 
-    function saveGalleryData() {
+    function initDefaultFolders() {
+        foldersData = [
+            { id: 1, name: 'Prince', theme: 'prince', icon: 'crown', items: [] },
+            { id: 2, name: 'Princess', theme: 'princess', icon: 'tiara', items: [] },
+            { id: 3, name: 'Humari Kahani', theme: 'kahani', icon: 'infinity', items: [] },
+            { id: 4, name: 'Suno', theme: 'suno', icon: 'microphone', items: [] },
+            { id: 5, name: 'Our Chat', theme: 'chat', icon: 'heart', items: [] }
+        ];
+    }
+
+    async function saveGalleryData() {
+        if (isCloudEnabled && supabase) {
+            try {
+                await supabase.from('gallery_data').upsert({ id: 1, foldersData: foldersData });
+            } catch(e) {
+                console.error("Supabase save error", e);
+            }
+        }
         try {
             localStorage.setItem('my_world_data', JSON.stringify(foldersData));
         } catch (e) {
             if (e.name === 'QuotaExceededError') {
-                alert("Storage limit reached! You cannot add more photos unless you delete some. Local browser storage is limited to 5MB.");
+                alert("Storage limit reached! Please delete some items.");
             }
         }
     }
@@ -116,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const MASTER_ANS_2 = "2026"; // E.g. who is it for? -> change the question in html maybe.
 
     // --- Authentication Logic ---
-    function checkInitialization() {
+    async function checkInitialization() {
         const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
         
         document.body.classList.remove('gallery-theme');
@@ -124,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isLoggedIn) {
             authSection.style.display = 'none';
             document.body.classList.add('gallery-theme');
-            loadGalleryData();
+            await loadGalleryData();
             renderFolders();
             gallerySection.style.display = 'flex';
             photosSection.style.display = 'none';
@@ -450,35 +483,34 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const itemUpload = document.getElementById('itemUpload');
-    if (itemUpload) itemUpload.addEventListener('change', (e) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
-
-        const folder = foldersData.find(f => f.id === currentFolderId);
-        if(!folder.items) folder.items = [];
-        
-        Array.from(files).forEach(file => {
-            if (!file.type.startsWith('image/') && !file.type.startsWith('audio/')) return;
+    const uploadBtn = document.getElementById('uploadBtn');
+    if (uploadBtn) {
+        uploadBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const folder = foldersData.find(f => f.id === currentFolderId);
             
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const base64Data = event.target.result;
-                folder.items.push(base64Data);
-                try {
-                    saveGalleryData();
-                    renderPhotos();
-                } catch(err) {
-                    folder.items.pop(); // Revert if quota exceeded
-                    alert("Storage limit reached! Please delete older items before adding new ones. (Browser restriction constraint)");
-                }
-            };
-            reader.readAsDataURL(file);
+            if (cloudinaryCloudName && cloudinaryCloudName !== 'YOUR_CLOUDINARY_CLOUD_NAME_HERE') {
+                // Open Cloudinary Widget
+                cloudinary.createUploadWidget({
+                    cloudName: cloudinaryCloudName,
+                    uploadPreset: cloudinaryUploadPreset,
+                    sources: ['local', 'url', 'camera'],
+                    multiple: true,
+                    clientAllowedFormats: ['image', 'audio', 'video'],
+                    maxImageFileSize: 10000000 // 10MB
+                }, (error, result) => {
+                    if (!error && result && result.event === "success") {
+                        if (!folder.items) folder.items = [];
+                        folder.items.push(result.info.secure_url);
+                        saveGalleryData();
+                        renderPhotos();
+                    }
+                }).open();
+            } else {
+                alert("Cloudinary keys are missing! Please set them in config.js to upload photos to the cloud.");
+            }
         });
-        
-        // Reset input
-        e.target.value = '';
-    });
+    }
 
     // --- Chat Diary Logic ---
     const sendMessageBtn = document.getElementById('sendMessageBtn');
