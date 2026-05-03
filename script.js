@@ -116,12 +116,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const MASTER_ANS_2 = "2026"; // E.g. who is it for? -> change the question in html maybe.
 
     // --- Authentication Logic ---
+    let isSessionActive = false;
+
     function checkInitialization() {
-        const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-        
         document.body.classList.remove('gallery-theme');
         
-        if (isLoggedIn) {
+        if (isSessionActive) {
             authSection.style.display = 'none';
             document.body.classList.add('gallery-theme');
             loadGalleryData();
@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => {
             if (username === MASTER_USER && password === MASTER_PASS) {
                 document.body.classList.add('success-state');
-                localStorage.setItem('isLoggedIn', 'true');
+                isSessionActive = true;
                 setTimeout(() => {
                     resetLoadingState(loginBtn, "Unlock Gallery", '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>');
                     document.body.classList.remove('success-state');
@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
             gallerySection.style.animation = 'fadeOutScale 0.4s forwards';
             setTimeout(() => {
                 gallerySection.style.animation = 'fadeIn 0.6s ease-out forwards';
-                localStorage.removeItem('isLoggedIn');
+                isSessionActive = false;
                 checkInitialization();
             }, 400);
         });
