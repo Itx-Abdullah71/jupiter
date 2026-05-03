@@ -5,10 +5,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const photosSection = document.getElementById('photosSection');
 
     const loginCard = document.getElementById('loginCard');
-    const setupCard = document.getElementById('setupCard');
+    const forgotPasswordCard = document.getElementById('forgotPasswordCard');
     
     const loginForm = document.getElementById('loginForm');
-    const setupForm = document.getElementById('setupForm');
+    const forgotPasswordForm = document.getElementById('forgotPasswordForm');
     
     // Auth Input Elements
     const usernameInput = document.getElementById('username');
@@ -16,14 +16,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const errorMessage = document.getElementById('errorMessage');
     const loginBtn = document.getElementById('loginBtn');
 
-    const setupUsernameInput = document.getElementById('setupUsername');
-    const setupPasswordInput = document.getElementById('setupPassword');
-    const confirmPasswordInput = document.getElementById('confirmPassword');
-    const setupErrorMessage = document.getElementById('setupErrorMessage');
-    const setupBtn = document.getElementById('setupBtn');
+    const secQ1Input = document.getElementById('secQ1');
+    const secQ2Input = document.getElementById('secQ2');
+    const secErrorMessage = document.getElementById('secErrorMessage');
+    const verifySecBtn = document.getElementById('verifySecBtn');
 
     // Controls
-    const resetVaultBtn = document.getElementById('resetVaultBtn');
+    const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
+    const backToLoginBtn = document.getElementById('backToLoginBtn');
     const logoutBtn = document.getElementById('logoutBtn');
 
     // Gallery Elements
@@ -109,55 +109,35 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // --- Master Credentials ---
+    const MASTER_USER = "Fizza ka Abdullah";
+    const MASTER_PASS = "Kharoos";
+    const MASTER_ANS_1 = "red";
+    const MASTER_ANS_2 = "2026"; // E.g. who is it for? -> change the question in html maybe.
+
     // --- Authentication Logic ---
     function checkInitialization() {
-        const storedCredentials = localStorage.getItem('gallery_credentials');
+        const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
         
         document.body.classList.remove('gallery-theme');
-        gallerySection.style.display = 'none';
-        photosSection.style.display = 'none';
-        authSection.style.display = 'block';
-
-        if (!storedCredentials) {
-            loginCard.style.display = 'none';
-            setupCard.style.display = 'block';
+        
+        if (isLoggedIn) {
+            authSection.style.display = 'none';
+            document.body.classList.add('gallery-theme');
+            loadGalleryData();
+            renderFolders();
+            gallerySection.style.display = 'flex';
+            photosSection.style.display = 'none';
         } else {
-            setupCard.style.display = 'none';
+            authSection.style.display = 'block';
+            gallerySection.style.display = 'none';
+            photosSection.style.display = 'none';
+            forgotPasswordCard.style.display = 'none';
             loginCard.style.display = 'block';
         }
     }
     
     checkInitialization();
-
-    setupForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        const username = setupUsernameInput.value.trim();
-        const password = setupPasswordInput.value;
-        const confirm = confirmPasswordInput.value;
-        
-        if (!username || !password) {
-            showError(setupErrorMessage, setupCard, "Please fill in all fields.");
-            return;
-        }
-
-        if (password !== confirm) {
-            showError(setupErrorMessage, setupCard, "Passwords do not match!");
-            return;
-        }
-
-        const credentials = btoa(JSON.stringify({ username, password }));
-        localStorage.setItem('gallery_credentials', credentials);
-        
-        setLoadingState(setupBtn, "Initializing...");
-        
-        setTimeout(() => {
-            resetLoadingState(setupBtn, "Initialize Vault", '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>');
-            setupPasswordInput.value = '';
-            confirmPasswordInput.value = '';
-            checkInitialization();
-        }, 1000);
-    });
 
     loginForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -170,30 +150,19 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const storedData = localStorage.getItem('gallery_credentials');
-        if (!storedData) {
-            showError(errorMessage, loginCard, "Vault not initialized. Please reset.");
-            return;
-        }
-
-        const credentials = JSON.parse(atob(storedData));
         setLoadingState(loginBtn, "Verifying...");
 
         setTimeout(() => {
-            if (username === credentials.username && password === credentials.password) {
+            if (username === MASTER_USER && password === MASTER_PASS) {
                 document.body.classList.add('success-state');
+                localStorage.setItem('isLoggedIn', 'true');
                 setTimeout(() => {
                     resetLoadingState(loginBtn, "Unlock Gallery", '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>');
                     document.body.classList.remove('success-state');
                     usernameInput.value = '';
                     passwordInput.value = '';
                     
-                    authSection.style.display = 'none';
-                    document.body.classList.add('gallery-theme');
-                    loadGalleryData();
-                    renderFolders();
-                    gallerySection.style.display = 'flex';
-                    
+                    checkInitialization();
                 }, 500);
             } else {
                 resetLoadingState(loginBtn, "Unlock Gallery", '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>');
@@ -202,12 +171,40 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 800);
     });
 
-    resetVaultBtn.addEventListener('click', () => {
-        const confirmReset = confirm("Are you sure you want to reset your vault credentials? This will wipe your current saved access.");
-        if (confirmReset) {
-            localStorage.removeItem('gallery_credentials');
-            checkInitialization();
+    forgotPasswordBtn.addEventListener('click', () => {
+        loginCard.style.display = 'none';
+        forgotPasswordCard.style.display = 'block';
+        secQ1Input.value = '';
+        secQ2Input.value = '';
+    });
+
+    backToLoginBtn.addEventListener('click', () => {
+        forgotPasswordCard.style.display = 'none';
+        loginCard.style.display = 'block';
+    });
+
+    forgotPasswordForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const ans1 = secQ1Input.value.trim().toLowerCase();
+        const ans2 = secQ2Input.value.trim().toLowerCase();
+
+        if (!ans1 || !ans2) {
+            showError(secErrorMessage, forgotPasswordCard, "Please answer both questions.");
+            return;
         }
+
+        setLoadingState(verifySecBtn, "Verifying...");
+
+        setTimeout(() => {
+            resetLoadingState(verifySecBtn, "Verify Answers", '');
+            if (ans1 === MASTER_ANS_1 && ans2 === MASTER_ANS_2) {
+                alert(`Your password is: ${MASTER_PASS}`);
+                forgotPasswordCard.style.display = 'none';
+                loginCard.style.display = 'block';
+            } else {
+                showError(secErrorMessage, forgotPasswordCard, "Incorrect answers.");
+            }
+        }, 800);
     });
 
     if (logoutBtn) {
@@ -215,6 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
             gallerySection.style.animation = 'fadeOutScale 0.4s forwards';
             setTimeout(() => {
                 gallerySection.style.animation = 'fadeIn 0.6s ease-out forwards';
+                localStorage.removeItem('isLoggedIn');
                 checkInitialization();
             }, 400);
         });
